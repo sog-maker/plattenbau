@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "plattenbau",
+  "name": "PLATTENBAU",
+  "author": "Schlensog Audio Lab",
+  "license": "MPL-2.0",
+  "tagline": "a tower block at night that plays boom bap",
+  "description": "Six houses, six written beats: every floor is a track, every window a step. Light on, sound on.",
+  "tags": ["groovebox"],
+  "install": "https://github.com/sog-maker/plattenbau/blob/main/INSTALL.md",
+  "source": "https://github.com/sog-maker/plattenbau",
+  "screenshot": "docs/img/screen.png",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["usb-audio-in", "usb-audio-out", "second-core"]
+  }
+}
