@@ -85,7 +85,11 @@ USB MIDI in: channels 1 to 6 play the floors from the top; channel 16, notes 0 t
 
 The sound is also available over USB audio, as the stereo sum; while the computer records, the FM-1's own output is silent.
 
-**Not there yet:** MIDI clock (neither sent nor followed) and single tracks over USB audio.
+STUDIO adds a blank 16-step house with six selectable track sounds and automatic recall of the last saved slot. Open SAVE and turn K3 right to create it. Select a floor, then use SEL and K2 to choose its sound. Save before creating another house.
+
+With playback stopped, SEL and K3 select internal timing, USB MIDI clock output or external clock input. The update also improves note timing, MIDI note release, mixer smoothing and save consistency.
+
+USB audio is stereo only.
 
 ## Install
 
@@ -93,13 +97,13 @@ Custom firmware, at your own risk; the way back is below.
 
 Installing replaces the firmware on your FM-1 and can overwrite data saved on it. Back up what you want to keep.
 
-**Download** `plattenbau-0.1.1.fwsc` from the latest release and check it against `SHA256SUMS`.
+**Download** `plattenbau-0.1.2.fwsc` from the latest release and check it against `SHA256SUMS`.
 
 **With Python 3:**
 
     git clone --recursive https://github.com/charlesvestal/fm1-base
     pip install mido python-rtmidi
-    python fm1-base/tools/fm1_install.py plattenbau-0.1.1.fwsc
+    python fm1-base/tools/fm1_install.py plattenbau-0.1.2.fwsc
 
 **Connecting:** connect the FM-1 by USB and close programs that use its MIDI port. Do not unplug it until the installer reports that it is done.
 
@@ -124,7 +128,7 @@ Linux or WSL, with Python 3 and Pillow, the JieLi toolchain and the AC79 SDK fil
     export AC79_SDK=... JIELI_TOOLCHAIN=...
     ./build.sh
 
-The package is `app/build/plattenbau-0.1.1.fwsc`. `build.sh` fetches fm1-base at a fixed commit and applies `app/base.patch`.
+The package is `app/build/plattenbau-0.1.2.fwsc`. `build.sh` fetches fm1-base at a fixed commit and applies `app/base.patch`.
 
 The browser version needs Emscripten; after `build.sh`: `python3 fm1-base/tools/build.py app --web`, the page is in `app/build/emu/`.
 

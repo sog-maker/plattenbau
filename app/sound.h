@@ -37,9 +37,24 @@ static volatile uint8_t kind[NF];
 static volatile int8_t kn[NF][4];
 static float mel[NMEL][2][HALF], lfo_a, lfo_b;
 
+static float tone[NF], tone_target[NF];
+static uint8_t tone_key[NF];
+static void update_tone(uint32_t f)
+{
+    uint8_t key = (uint8_t)kn[f][0] + 1u;
+    if (tone_key[f] != key) {
+        float hz = (f < NMEL ? 130.0f : f == F_KICK ? 260.0f : f == F_SNARE ? 420.0f : 800.0f)
+                 * fm_exp2f((float)(key-1u) * (f < NMEL ? 0.075f : f == F_HAT ? 0.042f : 0.05f));
+        tone_target[f] = 1.0f - fm_expf(-6.2831853f * (f < NMEL ? fm_minf(hz,10500.0f)/HR : hz/SR));
+        if (!tone_key[f]) tone[f] = tone_target[f];
+        tone_key[f] = key;
+    }
+    tone[f] += 0.35f * (tone_target[f] - tone[f]);
+}
+
 static float len_mul(uint32_t f) { return fm_exp2f((float)(50 - kn[f][1]) * 0.05f); }
 
-static void lead_job(void)
+static void lead_job(uint32_t begin, uint32_t end)
 {
     float dt = 1.0f / HR, k = len_mul(F_LEAD), vib = fm_sin_turns(lfo_b);
     uint32_t kd = kind[F_LEAD], i, j;
@@ -53,7 +68,7 @@ static void lead_job(void)
             v->pitch += (want - v->pitch) * 0.16f;
             inc = note_inc(v->pitch, HR), q = 2.0f * fm_sin_turns(fm_minf(inc * 0.5f, 0.16f));
             d1 = v->gate ? 0.0035f : 0.0012f * k;
-            for (i = 0; i < HALF; i++) {
+            for (i = begin; i < end; i++) {
                 float w = white(), x;
                 v->env += ((v->gate ? 1.0f : 0.0f) - v->env) * d1;
                 v->ph[0] = wrap1(v->ph[0] + inc);
@@ -63,7 +78,7 @@ static void lead_job(void)
                 mel[F_LEAD][0][i] += x, mel[F_LEAD][1][i] += x;
             }
             v->z[0] = lp, v->z[1] = bp;
-            v->t += dt * (float)HALF;
+            v->t += dt * (float)(end - begin);
             v->on = v->gate || v->env > 0.0008f;
             continue;
         }
@@ -77,7 +92,7 @@ static void lead_job(void)
         d1 = 1.0f - k * (kd == L_COW ? 9.0f : 1.5f) * dt;
         d2 = 1.0f - k * (kd == L_COW ? 26.0f : kd == L_VIBES ? 9.0f : 3.2f) * dt;
         d3 = 1.0f - k * 22.0f * dt;
-        for (i = 0; i < HALF; i++) {
+        for (i = begin; i < end; i++) {
             float x;
             if (kd == L_COW) {
                 v->ph[0] = wrap1(v->ph[0] + inc), v->ph[1] = wrap1(v->ph[1] + inc * 1.4815f);
@@ -98,18 +113,18 @@ static void lead_job(void)
             mel[F_LEAD][0][i] += x * (2.0f - pan), mel[F_LEAD][1][i] += x * pan;
         }
         v->z[0] = a1, v->z[1] = a2, v->z[2] = a3, v->env = a1 * v->vel;
-        v->t += dt * (float)HALF;
+        v->t += dt * (float)(end - begin);
         v->on = a1 > 0.0012f;
     }
     if (kd == L_VIBES) {
         float g = 1.0f + 0.22f * fm_sin_turns(lfo_a * 5.0f);
-        for (i = 0; i < HALF; i++)
+        for (i = begin; i < end; i++)
             mel[F_LEAD][0][i] *= g, mel[F_LEAD][1][i] *= 2.0f - g;
     }
 }
 
 static float form_z[2][3][2];
-static void keys_job(void)
+static void keys_job(uint32_t begin, uint32_t end)
 {
     uint32_t kd = kind[F_KEYS], i, j, m;
     float k = len_mul(F_KEYS), dt = 1.0f / HR, slow = kd == K_STRINGS || kd == K_VOICES, trem = fm_sin_turns(lfo_a * 4.0f);
@@ -120,11 +135,11 @@ static void keys_job(void)
         if (!v->on)
             continue;
         inc = note_inc((float)v->note + (slow ? 0.05f * fm_sin_turns(lfo_a * 1.7f + (float)j * 0.29f) : 0.0f), HR);
-        v->t += dt * (float)HALF;
+        v->t += dt * (float)(end - begin);
         idx = kd == K_PIANO ? v->vel * (0.10f + 0.34f * fm_expf(-v->t * 5.0f)) : v->vel * (0.07f + 0.20f * fm_expf(-v->t * 3.2f));
         lo = (kd == K_PIANO ? 0.10f : 0.075f) * v->vel * fm_expf(-v->t * 16.0f);
         dk = (kd == K_PIANO ? 1.9f * fm_exp2f(((float)v->note - 60.0f) * 0.04f) : slow || kd == K_ORGAN ? 0.0f : 0.75f) * k * dt;
-        for (i = 0; i < HALF; i++) {
+        for (i = begin; i < end; i++) {
             float l, r;
             if (v->rise) {
                 a += (1.05f - a) * at;
@@ -169,7 +184,7 @@ static void keys_job(void)
         ff[1] = 2.0f * fm_sin_turns(0.5f * (860.0f + 330.0f * mo) / HR);
         ff[2] = 2.0f * fm_sin_turns(0.5f * 2650.0f / HR);
         for (m = 0; m < 2u; m++)
-            for (i = 0; i < HALF; i++) {
+            for (i = begin; i < end; i++) {
                 float x = mel[F_KEYS][m][i], y = x * 0.10f;
                 for (j = 0; j < 3u; j++) {
                     float *z = form_z[m][j];
@@ -183,7 +198,7 @@ static void keys_job(void)
 }
 
 static float b_fall, b_lad[3];
-static void bass_job(void)
+static void bass_job(uint32_t begin, uint32_t end)
 {
     voice_t *v = &vo[F_BASS][0];
     uint32_t kd = kind[F_BASS], i;
@@ -194,7 +209,7 @@ static void bass_job(void)
     inc = note_inc(v->pitch, HR);
     g = 1.0f - fm_expf(-6.2831853f * (kd == B_PICK ? 260.0f + 1500.0f * fm_expf(-v->t * 9.0f) : 520.0f + 500.0f * fm_expf(-v->t * 14.0f)) / HR);
     fall = kd == B_808 ? 0.9975f : 0.0f;
-    for (i = 0; i < HALF; i++) {
+    for (i = begin; i < end; i++) {
         float x;
         if (v->rise) {
             v->env += (1.06f - v->env) * 0.022f;
@@ -218,19 +233,20 @@ static void bass_job(void)
         x *= v->env * (0.45f + 0.55f * v->vel) * 0.42f;
         mel[F_BASS][0][i] = mel[F_BASS][1][i] = x;
     }
-    v->t += (float)HALF / HR;
+    v->t += (float)(end - begin) / HR;
     v->on = v->gate || v->env > 0.0015f;
 }
 static float tone_z[NMEL][2][2];
+static void melodic_block(void);
 static void job2(uint32_t arg)
 {
     uint32_t f, c, i;
     (void)arg;
     __builtin_memset(mel, 0, sizeof mel);
     lfo_a = wrap1(lfo_a + 1.02f * (float)HALF / HR * 1.0f), lfo_b = wrap1(lfo_b + 5.1f * (float)HALF / HR);
-    lead_job(), keys_job(), bass_job();
+    melodic_block();
     for (f = 0; f < NMEL; f++) {
-        float g = 1.0f - fm_expf(-6.2831853f * fm_minf(130.0f * fm_exp2f((float)kn[f][0] * 0.075f), 10500.0f) / HR);
+        float g = tone[f];
         for (c = 0; c < 2u; c++) {
             float a = tone_z[f][c][0], b = tone_z[f][c][1];
             for (i = 0; i < HALF; i++) {
@@ -265,24 +281,35 @@ static void drums(uint32_t n)
     float kd = 1.0f - KD[ki] * len_mul(F_KICK) / SR, lm = len_mul(F_SNARE), sd = 1.0f - (sn == SN_RIM ? 45.0f : 17.0f) * lm / SR;
     float st = 1.0f - 9.0f * lm / SR, hd = 1.0f - (ha == H_RIDE ? 7.0f : ha == H_SHAKER ? 30.0f : 48.0f) * len_mul(F_HAT) / SR;
     float od = 1.0f - 9.0f * len_mul(F_HAT) / SR;
-    float gk = 1.0f - fm_expf(-6.2831853f * 260.0f * fm_exp2f((float)kn[F_KICK][0] * 0.05f) / SR);
-    float gs = 1.0f - fm_expf(-6.2831853f * 420.0f * fm_exp2f((float)kn[F_SNARE][0] * 0.05f) / SR);
-    float gh = 1.0f - fm_expf(-6.2831853f * 800.0f * fm_exp2f((float)kn[F_HAT][0] * 0.042f) / SR);
+    float gk = tone[F_KICK], gs = tone[F_SNARE], gh = tone[F_HAT];
+
+    uint8_t due[NHIT];
+    uint32_t count = 0, next = 0;
+    for (i = 0; i < NHIT; i++) {
+        if (!hits[i].vel) continue;
+        if (hits[i].in >= (int32_t)n) {
+            hits[i].in -= (int32_t)n;
+            continue;
+        }
+        for (j = count++; j && hits[due[j-1]].in > hits[i].in; --j)
+            due[j] = due[j-1];
+        due[j] = (uint8_t)i;
+    }
     for (i = 0; i < n; i++) {
         float x = white(), k, s, h, e;
-        for (j = 0; j < NHIT; j++)
-            if (hits[j].vel != 0.0f && !hits[j].in--) {
-                float v = hits[j].vel;
-                hits[j].vel = 0.0f;
-                if (hits[j].f == F_KICK)
-                    k_env = v, k_fall = 1.0f, k_ph = 0.0f, k_click = v;
-                else if (hits[j].f == F_SNARE)
-                    s_env = s_tail = s_vel = v, s_ph = 0.0f, s_t = 0.0f;
-                else if (hits[j].open)
-                    o_env = v, h_env = v * 0.5f;
-                else
-                    h_env = v, o_env *= 0.1f;
-            }
+        while (next < count && hits[due[next]].in == (int32_t)i) {
+            j = due[next++];
+            float v = hits[j].vel;
+            hits[j].vel = 0.0f;
+            if (hits[j].f == F_KICK)
+                k_env = v, k_fall = 1.0f, k_ph = 0.0f, k_click = v;
+            else if (hits[j].f == F_SNARE)
+                s_env = s_tail = s_vel = v, s_ph = 0.0f, s_t = 0.0f;
+            else if (hits[j].open)
+                o_env = v, h_env = v * 0.5f;
+            else
+                h_env = v, o_env *= 0.1f;
+        }
 
         k_ph = wrap1(k_ph + (KF[ki] + KS[ki] * k_fall * k_fall) / SR);
         k_fall *= 0.9987f, k_env *= kd, k_click *= 0.978f;
@@ -332,12 +359,13 @@ static void dirt_set(dirt_t *d, int32_t v)
 {
     float c = fm_maxf((float)v * 0.02f - 1.0f, 0.0f);
     d->drv = (float)v * 0.01f;
+    d->up = 1.0f / (1.0f + 2.6f * d->drv);
     d->step = fm_exp2f(12.0f - 8.0f * c), d->rate = c > 0.0f ? 1.0f - 0.8f * c : 1.0f;
 }
 static float dirty(dirt_t *d, float x)
 {
     if (d->drv > 0.0f)
-        x += d->drv * (soft(x * (1.0f + 9.0f * d->drv)) * (1.0f / (1.0f + 2.6f * d->drv)) - x);
+        x += d->drv * (soft(x * (1.0f + 9.0f * d->drv)) * d->up - x);
     if (d->rate < 1.0f) {
         d->at += d->rate;
         if (d->at >= 1.0f)

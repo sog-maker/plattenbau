@@ -13,6 +13,6 @@
   "hardware": {
     "models": ["FM-1"],
     "flash": ["856014", "B36014"],
-    "features": ["usb-audio-in", "usb-audio-out", "second-core"]
+    "features": ["usb-audio-in", "usb-audio-out", "second-core", "screen-reader"]
   }
 }

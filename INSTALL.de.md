@@ -4,10 +4,10 @@ PLATTENBAU ist neu: ein Entwicklungsstand dieser Version lief auf einem echten F
 
 Das Aufspielen ersetzt die Firmware des FM-1 und kann dort gespeicherte Daten überschreiben. Vorher sichern, was bleiben soll.
 
-1. `plattenbau-0.1.1.fwsc` und `SHA256SUMS` aus dem neuesten Release laden und die Datei mit der Prüfsumme vergleichen.
+1. `plattenbau-0.1.2.fwsc` und `SHA256SUMS` aus dem neuesten Release laden und die Datei mit der Prüfsumme vergleichen.
 2. Werkzeuge holen: `git clone --recursive https://github.com/charlesvestal/fm1-base`, dann `pip install mido python-rtmidi`.
 3. Das FM-1 per USB verbinden, Programme schließen, die seinen MIDI-Port benutzen.
-4. `python fm1-base/tools/fm1_install.py plattenbau-0.1.1.fwsc` starten und nicht abziehen, bis das Programm fertig meldet.
+4. `python fm1-base/tools/fm1_install.py plattenbau-0.1.2.fwsc` starten und nicht abziehen, bis das Programm fertig meldet.
 
 ## Der Weg zurück
 

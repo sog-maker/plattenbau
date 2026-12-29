@@ -133,7 +133,7 @@ static const char *choice(uint32_t pg, uint32_t k, int32_t *v)
     uint32_t g = (pg - 1u) * 4u + k;
     *v = 0;
     if (pg == PG_SEL)
-        return k ? KIND[sel][kind[sel]] : KEY_NAME[(uint32_t)(root_of(&SONGS[song]) + 24) % 12u];
+        return k == 2u ? (sync_mode == CLOCK_IN ? "IN" : sync_mode == CLOCK_OUT ? "OUT" : "INT") : k ? KIND[sel][kind[sel]] : KEY_NAME[(uint32_t)(root_of(&SONGS[song]) + 24) % 12u];
     if (g == G_WEATHER)
         return WEATHER[glob[g] & 3];
     if (g == G_SKY)
@@ -193,7 +193,7 @@ static void show_draw(const show_t *s, int32_t y)
         break;
     case V_PAGE:
         for (i = 0; i < 4u && page && page < PG_SLOT; i++) {
-            int32_t x = 16 + (int32_t)(i & 1u) * 110, yy = y + (page == PG_SEL ? 15 : 1) + (int32_t)(i / 2u) * 25;
+            int32_t x = 16 + (int32_t)(i & 1u) * 110, yy = y + 1 + (int32_t)(i / 2u) * 25;
             if (!PAGE_NAME[page][i])
                 continue;
             t = choice(page, i, &v);
@@ -226,9 +226,10 @@ static void show_draw(const show_t *s, int32_t y)
             cv_rect(x - 1, yy - 1, 24, 18, TX(0x10121F));
             cv_rect(x, yy, 22, 16, TX(full ? LOOK[bank.slot[i].song % NSONG].sign : 0x2A2F4C));
         }
-        t = bank.slot[slot].magic == SAVE_MAGIC ? SONGS[bank.slot[slot].song % NSONG].name : "EMPTY";
-        cv_text(224 - text_w(&FONT_B, t), y + 6, &FONT_B, t, TX(0xFFF3DC));
-        cv_text(224 - text_w(&FONT_S, "LOAD: K2"), y + 28, &FONT_S, "LOAD: K2", TX(0x9AA0C4));
+        t = bank.slot[slot].magic == SAVE_MAGIC ? bank.slot[slot].song == NSONG ? "STUDIO" : SONGS[bank.slot[slot].song % NSONG].name : "EMPTY";
+        cv_text(224 - text_w(&FONT_B, t), y + 1, &FONT_B, t, TX(0xFFF3DC));
+        cv_text(224 - text_w(&FONT_S, "K2 LOAD"), y + 18, &FONT_S, "K2 LOAD", TX(0x9AA0C4));
+        cv_text(224 - text_w(&FONT_S, "K3 NEW"), y + 32, &FONT_S, "K3 NEW", TX(0xFFF3DC));
         break;
     default:
         break;
@@ -277,7 +278,7 @@ static void frame_begin(void)
         fps = fps_n, fps_n = 0, fps_at = now_ms;
     if (moved != seen_moved) {
         seen_moved = moved, old_h = cur_h, cur_h = song, side ^= 1u, pan = 0.0f, pan_dir = moved_dir ? 1.0f : -1.0f, moved_dir = 1;
-        sign_make(side, SONGS[cur_h].name);
+        sign_make(side, custom ? "STUDIO" : SONGS[cur_h].name);
         __builtin_memset(wl[side], 0, sizeof wl[side]), __builtin_memset(wh[side], 0, sizeof wh[side]);
     }
     if (pan < 1.0f)
@@ -410,6 +411,6 @@ static void draw_strip(uint32_t k)
 static void screen_init(void)
 {
     cur_h = old_h = song, seen_moved = moved;
-    sign_make(side, SONGS[song].name);
+    sign_make(side, custom ? "STUDIO" : SONGS[song].name);
     fr_ms = plat_ms(), dim_all = 1.0f;
 }

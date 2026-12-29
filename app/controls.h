@@ -9,11 +9,11 @@ static const char *const F_NAME[NF] = {"LEAD", "KEYS", "BASS", "HATS", "SNARE", 
 static const char *const X_NAME[NX] = {"FILTER", "STUTTER", "TAPE STOP", "ECHO", "BLACKOUT"};
 static const char *const K_NAME[4] = {"TONE", "LENGTH", "DIRT", "SPACE"};
 static const char *const PAGE_NAME[5][4] = {{0}, {"DUST", "DRIVE", "ECHO", "HALL"}, {"SWING", "HUMAN", "PUMP", "WOW"},
-                                            {"WEATHER", "SKY", "RAIN SOUND", 0}, {"KEY", "SOUND", 0, 0}};
+                                            {"WEATHER", "SKY", "RAIN SOUND", 0}, {"KEY", "SOUND", "CLOCK", 0}};
 static const char *const WEATHER[4] = {"AUTO", "CLEAR", "RAIN", "SNOW"}, *const SKYN[5] = {"AUTO", "DUSK", "RED", "NIGHT", "DAWN"};
 static const char *const KEY_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 
-static over_t *win_of(uint32_t f) { return &over[song][f]; }
+static over_t *win_of(uint32_t f) { return &over[HOUSE][f]; }
 static over_t *win_held[NWHITE];
 static uint32_t bar_step(void) { uint32_t s = g_step; return playing && s ? (s - 1u) & ~15u : 0u; }
 
@@ -149,9 +149,19 @@ static void knob(uint32_t k, int32_t e)
 {
     uint32_t i;
     if (page == PG_SLOT) {
+        if (k == 2u && e > 0) {
+            keys_free();
+            load_due = 0;
+            new_due = 1;
+            page = notes = 0;
+            board(V_TEXT, 0, "NEW HOUSE");
+            return;
+        }
+
         if (k == 0u)
             slot = (slot + NSLOT + (e > 0 ? 1u : NSLOT - 1u)) % NSLOT;
         if (k == 1u && e > 0 && bank.slot[slot].magic == SAVE_MAGIC) {
+            new_due = 0;
             load_due = slot + 1u, page = PG_NONE;
             board(V_TEXT, 0, "LOADED");
             return;
@@ -175,7 +185,11 @@ static void knob(uint32_t k, int32_t e)
             transp = clamp(transp + d, -6, 5);
         else if (k == 1u)
             kind[sel] = (uint8_t)((kind[sel] + kinds(sel) + (uint32_t)(d + (int32_t)kinds(sel))) % kinds(sel));
-        else
+        else if (k == 2u) {
+            if (playing) { board(V_TEXT, 0, "STOP FIRST"); return; }
+            sync_mode = (uint32_t)clamp((int32_t)sync_mode + d, 0, 2);
+            pulse = due_steps = resume_step = ticks = tick_span = clock_age = 0;
+        } else
             return;
     } else if (page) {
         uint32_t g = (page - 1u) * 4u + k;
@@ -193,6 +207,19 @@ static void input(void)
     static const uint8_t PB[4] = {B_FX, B_ENV, B_LFO, B_SEL};
     uint32_t keys = plat_keys(), btn = plat_buttons(), k, down = btn & ~ui_btn, was = ui_keys, win = midi_win, win_ = ui_win;
     int32_t e;
+    if (save_ready) {
+        uint32_t dest = save_ready - 1u, prev = bank.last, magic = bank.magic;
+        static save_t old;
+        APP_BARRIER();
+        old = bank.slot[dest];
+        bank.slot[dest] = snapshot;
+        bank.magic = SAVE_MAGIC, bank.last = dest;
+        int ok = plat_store_save(OBJ_SETTINGS, &bank, sizeof bank) == 0;
+        if (!ok)
+            bank.slot[dest] = old, bank.last = prev, bank.magic = magic;
+        save_ready = 0;
+        board(V_TEXT, 0, ok ? "SAVED" : "NOT SAVED");
+    }
     ui_keys = keys, ui_win = win;
     for (k = 0; k < NBLACK; k++)
         if ((keys ^ was) >> BLACK[k] & 1u)
@@ -214,7 +241,8 @@ static void input(void)
             }
         }
     if (down & 1u << B_PLAY) {
-        playing = !playing;
+        if (sync_mode == CLOCK_IN) realtime(playing ? 0xFCu : 0xFAu);
+        else playing = !playing;
         if (!playing)
             recording = 0;
     }
@@ -222,7 +250,7 @@ static void input(void)
         recording = !recording;
         if (recording && !notes)
             keys_free(), notes = 1;
-        if (recording)
+        if (recording && sync_mode != CLOCK_IN)
             playing = 1;
         board(V_TEXT, 0, recording ? "RECORDING" : "RECORDED");
     }
@@ -254,8 +282,11 @@ static void input(void)
     if (down & 1u << B_SAVE) {
         mixer = 0;
         if (page == PG_SLOT) {
-            save_slot(), page = PG_NONE;
-            board(V_TEXT, 0, saved_ok ? "SAVED" : "NOT SAVED");
+            page = PG_NONE;
+            if (!save_due && !save_ready && !load_due && !new_due)
+                save_due = slot + 1u;
+            else
+                board(V_TEXT, 0, "BUSY");
         } else {
             page = PG_SLOT, board(V_SLOTS, 0, 0);
         }
@@ -278,7 +309,7 @@ static void input(void)
         if (mixer) {
             level(F_SNARE, vol[F_SNARE] + e * 2);
         } else {
-            bpm = (uint32_t)clamp((int32_t)bpm + e, 50, 180);
+            if (sync_mode != CLOCK_IN) bpm = (uint32_t)clamp((int32_t)bpm + e, 50, 180);
             board(V_BPM, 0, 0);
         }
     }
@@ -361,7 +392,9 @@ int app_expect(const char *what, int *got)
     for (f = 0; f < NMEL; f++)
         for (i = 0; i < NV[f]; i++)
             v += vo[f][i].gate;
-    if (!strcmp(what, "gates"))
+    if (!strcmp(what, "clock")) *got = (int)sync_mode;
+    else if (!strcmp(what, "custom")) *got = (int)custom;
+    else if (!strcmp(what, "gates"))
         *got = (int)v;
     else if (!strcmp(what, "owed")) {
         for (v = f = 0; f < NMEL; f++)

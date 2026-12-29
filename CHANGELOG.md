@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+STUDIO adds a blank 16-step house with six selectable track sounds and automatic recall of the last saved slot. Open SAVE and turn K3 right to create it. Select a floor, then use SEL and K2 to choose its sound. Save before creating another house.
+
+With playback stopped, SEL and K3 select internal timing, USB MIDI clock output or external clock input. The update also improves note timing, MIDI note release, mixer smoothing and save consistency.
+
 ## 0.1.1
 
 First public release. Tested in the simulator and, as a development build, on a real FM-1.
