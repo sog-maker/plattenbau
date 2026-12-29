@@ -227,25 +227,31 @@ _Static_assert(sizeof bank <= PLAT_STORE_MAX, "ten slots fit one store object");
 static uint32_t slot;
 static save_t snapshot;
 
-static void capture_slot(void)
+static save_t studio;
+static void capture_house(save_t *s)
 {
-    save_t *s = &snapshot;
     s->magic = SAVE_MAGIC, s->song = (uint8_t)HOUSE, s->bpm = (uint8_t)bpm, s->stay = (uint8_t)stay, s->transp = (int8_t)transp;
     __builtin_memcpy(s->glob, (const void *)glob, sizeof s->glob), __builtin_memcpy(s->vol, (const void *)vol, sizeof s->vol);
     __builtin_memcpy(s->kn, (const void *)kn, sizeof s->kn), __builtin_memcpy(s->kind, (const void *)kind, sizeof s->kind);
     __builtin_memcpy(s->force, (const void *)force, sizeof s->force), __builtin_memcpy(s->over, over[HOUSE], sizeof s->over);
+}
+
+static void remember_studio(void) { capture_house(&studio); }
+static void capture_slot(void)
+{
+    capture_house(&snapshot);
     APP_BARRIER();
     save_ready = save_due;
     save_due = 0;
 }
 static const int8_t GTOP[NG] = {100, 100, 100, 100, 100, 100, 100, 100, 3, 4, 100};
 static uint32_t kinds(uint32_t f) { uint32_t n = 0; while (n < NKIND && KIND[f][n]) n++; return n; }
-static void load_slot(void)
+static void restore_house(const save_t *s)
 {
-    const save_t *s = &bank.slot[load_due - 1u];
     uint32_t f, k;
     move_in(s->song % NSONG);
     custom = s->song == NSONG;
+    song_want = HOUSE;
     stay = s->stay & 1u, transp = clamp(s->transp, -6, 5);
     for (k = 0; k < NG; k++)
         glob[k] = (int8_t)clamp(s->glob[k], 0, GTOP[k]);
@@ -258,7 +264,19 @@ static void load_slot(void)
             over[HOUSE][f].note[k] &= 127u, over[HOUSE][f].vr[k] = (uint8_t)(clamp(s->over[f].vr[k] & 15, 0, 9) | (s->over[f].vr[k] & 0x30));
     }
     if (sync_mode != CLOCK_IN) bpm = (uint32_t)clamp(s->bpm, 50, 180);
+}
+
+static void load_slot(void)
+{
+    restore_house(&bank.slot[load_due - 1u]);
     load_due = 0;
+}
+
+static void select_house(uint32_t to)
+{
+    if (to < NSONG) move_in(to);
+    else if (studio.magic == SAVE_MAGIC) restore_house(&studio);
+    else new_house();
 }
 
 void app_init(void)
@@ -274,8 +292,9 @@ void app_init(void)
         slot = bank.last % NSLOT;
     else
         __builtin_memset(&bank, 0, sizeof bank);
-    if (bank.slot[slot].magic == SAVE_MAGIC)
-        load_due = slot + 1u, load_slot();
+    studio.magic = 0;
+    load_due = 0;
+    new_house();
     moved = 0;
     two_cores = plat_cpu2_set(1) == 0;
 }

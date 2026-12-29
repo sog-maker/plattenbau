@@ -301,9 +301,18 @@ static void song_defaults(uint32_t keep_tempo)
     glob[G_DUST] = (int8_t)s->dust, glob[G_ECHO] = (int8_t)s->echo, glob[G_HALL] = (int8_t)s->hall;
     glob[G_SWING] = (int8_t)s->swing, glob[G_PUMP] = (int8_t)s->pump, glob[G_WOW] = (int8_t)s->wow;
 }
+static void remember_studio(void);
+static void select_house(uint32_t to);
 static void move_in(uint32_t to)
 {
     hush_all();
+    if (custom) {
+        remember_studio();
+        __builtin_memset((void *)force, 0, sizeof force);
+        transp = 0;
+        stay = fx_on = 0;
+        glob[G_AIR] = 50;
+    }
     custom = 0;
     __builtin_memset(skip, 0, sizeof skip);
     song = song_want = to;
@@ -315,6 +324,7 @@ static void new_house(void)
 {
     move_in(0);
     custom = 1;
+    song_want = NSONG;
     __builtin_memset(over[NSONG], 0, sizeof over[NSONG]);
     __builtin_memset((void *)force, 0, sizeof force);
     transp = 0;
@@ -379,8 +389,8 @@ static void generate(uint32_t n)
             new_house();
         else if (load_due)
             load_slot();
-        if (song_want != song)
-            move_in(song_want);
+        if (song_want != HOUSE)
+            select_house(song_want);
         return;
     }
     ran = 1;
@@ -394,8 +404,8 @@ static void generate(uint32_t n)
                 new_house();
             else if (load_due)
                 load_slot();
-            else if (song_want != song)
-                move_in(song_want);
+            else if (song_want != HOUSE)
+                select_house(song_want);
             else if (custom)
                 g_step = 0;
             else if (g_step >= 64u * form_len(&SONGS[song]))

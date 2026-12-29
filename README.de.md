@@ -66,7 +66,7 @@ Etagen von oben: LEAD, KEYS, BASS, HATS, SNARE, KICK.
 
 Auf einer Drum-Etage schlagen die weißen Tasten bei NOTES nach rechts härter, je vier Stufen; auf HATS spielen die oberen acht Tasten die offene Hi-Hat.
 
-Texte stehen auf einer Reklametafel, die nur beim Drehen und beim Seitenwechsel über der Straße hochfährt. Der zuletzt gespeicherte Platz wird beim nächsten Einschalten geladen.
+Texte stehen auf einer Reklametafel, die nur beim Drehen und beim Seitenwechsel über der Straße hochfährt. Beim Einschalten ist STUDIO leer. PRESET nach rechts führt durch KIOSK, KELLER, HINTERHOF, FAHRSTUHL, NACHTBUS und DACH. Beim Zurückwechseln bleibt dein Entwurf erhalten. Gespeicherte Projekte mit SAVE öffnen, mit K1 auswählen und mit K2 nach rechts laden.
 
 ### Klänge
 
@@ -85,7 +85,7 @@ USB-MIDI-Eingang: Kanal 1 bis 6 spielt die Etagen von oben; Kanal 16, Note 0 bis
 
 Den Klang gibt es auch über USB-Audio, als Stereo-Summe; während der Computer aufnimmt, ist der Ausgang des FM-1 stumm.
 
-SAVE öffnen und K3 nach rechts drehen, um ein leeres STUDIO mit 16 Schritten zu erstellen. Vorher eigene Änderungen speichern. Etage wählen und mit SEL und K2 den Sound einstellen. Der zuletzt gespeicherte Platz öffnet sich beim Einschalten. Bei gestoppter Wiedergabe wählt SEL mit K3 die interne Uhr, MIDI-Clock-Ausgabe oder externe Synchronisation. USB-Audio überträgt die Stereosumme.
+SAVE öffnen und K3 nach rechts drehen, um ein leeres STUDIO mit 16 Schritten zu erstellen. Vorher eigene Änderungen speichern. Etage wählen und mit SEL und K2 den Sound einstellen. Bei gestoppter Wiedergabe wählt SEL mit K3 die interne Uhr, MIDI-Clock-Ausgabe oder externe Synchronisation. USB-Audio überträgt die Stereosumme.
 
 ## Installieren
 
@@ -93,13 +93,13 @@ Eigene Firmware, auf eigene Gefahr; der Weg zurück steht unten.
 
 Das Aufspielen ersetzt die Firmware des FM-1 und kann dort gespeicherte Daten überschreiben. Vorher sichern, was bleiben soll.
 
-**Laden:** `plattenbau-0.1.2.fwsc` aus dem neuesten Release, mit `SHA256SUMS` prüfen.
+**Laden:** `plattenbau-0.1.3.fwsc` aus dem neuesten Release, mit `SHA256SUMS` prüfen.
 
 **Mit Python 3:**
 
     git clone --recursive https://github.com/charlesvestal/fm1-base
     pip install mido python-rtmidi
-    python fm1-base/tools/fm1_install.py plattenbau-0.1.2.fwsc
+    python fm1-base/tools/fm1_install.py plattenbau-0.1.3.fwsc
 
 **Anschließen:** das FM-1 per USB verbinden und Programme schließen, die seinen MIDI-Port benutzen. Nicht abziehen, bis das Programm fertig meldet.
 
@@ -124,7 +124,7 @@ Linux oder WSL, mit Python 3 und Pillow, der JieLi-Toolchain und den Dateien des
     export AC79_SDK=... JIELI_TOOLCHAIN=...
     ./build.sh
 
-Das Paket liegt in `app/build/plattenbau-0.1.2.fwsc`. `build.sh` holt fm1-base in einem festen Stand und spielt `app/base.patch` ein.
+Das Paket liegt in `app/build/plattenbau-0.1.3.fwsc`. `build.sh` holt fm1-base in einem festen Stand und spielt `app/base.patch` ein.
 
 Die Browser-Version braucht Emscripten; nach `build.sh`: `python3 fm1-base/tools/build.py app --web`, die Seite liegt in `app/build/emu/`.
 

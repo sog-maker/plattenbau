@@ -151,7 +151,8 @@ static void show_draw(const show_t *s, int32_t y)
         centred(y + 10, text_w(&FONT_L, s->t) > 210 ? &FONT_M : &FONT_L, s->t, 0xFFF3DC);
         break;
     case V_SONG:
-        centred(y + 10, &FONT_L, SONGS[song_want].name, LOOK[song_want].sign);
+        i = song_want;
+        centred(y + 10, &FONT_L, i == NSONG ? "STUDIO" : SONGS[i].name, LOOK[i % NSONG].sign);
         break;
     case V_FLOOR:
         t = force[sel] == DARK ? "LIGHT OFF" : KIND[sel][kind[sel]];

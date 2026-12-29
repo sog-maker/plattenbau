@@ -318,7 +318,7 @@ static void input(void)
             level(F_KICK, vol[F_KICK] + e * 2);
         } else {
             moved_dir = e > 0;
-            song_want = (song_want + NSONG + (e > 0 ? 1u : NSONG - 1u)) % NSONG;
+            song_want = (song_want + (e > 0 ? 1u : NSONG)) % (NSONG + 1u);
             board(V_SONG, 0, 0);
         }
     }
@@ -416,7 +416,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "floor"))
         *got = (int)sel;
     else if (!strcmp(what, "song"))
-        *got = (int)song;
+        *got = (int)HOUSE;
     else if (!strcmp(what, "part"))
         *got = (int)(g_step / 64u);
     else if (!strcmp(what, "step"))
